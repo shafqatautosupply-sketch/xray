@@ -1,13 +1,13 @@
-XAR=/home/runner/ios-toolchain/bin/ar  XRANLIB=/home/runner/ios-toolchain/bin/llvm-ranlib   libffi_no_trampoline=true
+XAR=/home/runner/ios-toolchain/bin/ar  XRANLIB=/home/runner/ios-toolchain/bin/llvm-ranlib   libffi_no_trampoline=false
 total 3340
-drwxr-xr-x 4 runner runner    4096 Dec  4 14:44 .
-drwxr-xr-x 5 runner runner    4096 Dec  4 14:44 ..
--rw-r--r-- 1 runner runner 2794440 Dec  4 14:43 libcrypto.a
-drwxr-xr-x 3 runner runner    4096 Dec  4 14:44 libffi-3.2.1
--rw-r--r-- 1 runner runner   18448 Dec  4 14:44 libffi.a
--rwxr-xr-x 1 runner runner     870 Dec  4 14:44 libffi.la
--rw-r--r-- 1 runner runner  581256 Dec  4 14:43 libssl.a
-drwxr-xr-x 2 runner runner    4096 Dec  4 14:44 pkgconfig
+drwxr-xr-x 4 runner runner    4096 Dec  4 14:49 .
+drwxr-xr-x 5 runner runner    4096 Dec  4 14:49 ..
+-rw-r--r-- 1 runner runner 2794440 Dec  4 14:49 libcrypto.a
+drwxr-xr-x 3 runner runner    4096 Dec  4 14:49 libffi-3.2.1
+-rw-r--r-- 1 runner runner   18448 Dec  4 14:49 libffi.a
+-rwxr-xr-x 1 runner runner     870 Dec  4 14:49 libffi.la
+-rw-r--r-- 1 runner runner  581256 Dec  4 14:49 libssl.a
+drwxr-xr-x 2 runner runner    4096 Dec  4 14:49 pkgconfig
 /home/runner/deps/lib/libffi.a: current ar archive random library
 FFI_INC=-I/home/runner/deps/include -I/home/runner/deps/lib/libffi-3.2.1/include 
 --- link WITHOUT libffi.a
