@@ -1,0 +1,49 @@
+######## variant thumb_tab   VF=''  NT=''
+trampoline symbols:
+000000c4 T _ffi_arm_trampoline
+         U _ffi_closure_trampoline_table_page
+00000c5c d _ffi_trampoline_lock
+00000d18 b _ffi_trampoline_tables
+/home/runner/ffivar/thumb_tab/lib/libffi.a(trampoline.o):
+00000000 T _ffi_closure_trampoline_table_page
+LINK FAILED  thumb_tab
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+clang-10: error: unable to execute command: Segmentation fault (core dumped)
+clang-10: error: linker command failed due to signal (use -v to see invocation)
+######## variant thumb_notab   VF=''  NT='-DFFI_EXEC_TRAMPOLINE_TABLE=0'
+trampoline symbols:
+000000c4 T _ffi_arm_trampoline
+         U _ffi_closure_trampoline_table_page
+00000c5c d _ffi_trampoline_lock
+00000d18 b _ffi_trampoline_tables
+/home/runner/ffivar/thumb_notab/lib/libffi.a(trampoline.o):
+00000000 T _ffi_closure_trampoline_table_page
+LINK FAILED  thumb_notab
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+clang-10: error: unable to execute command: Segmentation fault (core dumped)
+clang-10: error: linker command failed due to signal (use -v to see invocation)
+######## variant arm_tab   VF='-marm'  NT=''
+trampoline symbols:
+000000c4 T _ffi_arm_trampoline
+         U _ffi_closure_trampoline_table_page
+00001188 d _ffi_trampoline_lock
+00001244 b _ffi_trampoline_tables
+/home/runner/ffivar/arm_tab/lib/libffi.a(trampoline.o):
+00000000 T _ffi_closure_trampoline_table_page
+LINK FAILED  arm_tab
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+clang-10: error: unable to execute command: Segmentation fault (core dumped)
+clang-10: error: linker command failed due to signal (use -v to see invocation)
+######## variant arm_notab   VF='-marm'  NT='-DFFI_EXEC_TRAMPOLINE_TABLE=0'
+trampoline symbols:
+000000c4 T _ffi_arm_trampoline
+         U _ffi_closure_trampoline_table_page
+00001188 d _ffi_trampoline_lock
+00001244 b _ffi_trampoline_tables
+/home/runner/ffivar/arm_notab/lib/libffi.a(trampoline.o):
+00000000 T _ffi_closure_trampoline_table_page
+LINK FAILED  arm_notab
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+clang-10: error: unable to execute command: Segmentation fault (core dumped)
+clang-10: error: linker command failed due to signal (use -v to see invocation)
+CHOSEN libffi variant: thumb_tab
