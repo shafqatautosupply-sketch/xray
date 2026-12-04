@@ -1,0 +1,108 @@
+# host cffi is needed at build time to generate cryptography's C source
+  pip install cffi==$CFFI_VERSION setuptools-rust
+  cd $HOME/src
+  pip download --no-deps --no-binary :all: --no-build-isolation cffi==$CFFI_VERSION cryptography==$CRYPTOGRAPHY_VERSION
+  export CC="$XCC" LDSHARED="$XLD"
+  export CFLAGS="-I$PYINC -I$PREFIX/include -O2 -fPIC"
+  export LDFLAGS="-L$PREFIX/lib"
+  export PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig
+  
+  tar xzf cffi-$CFFI_VERSION.tar.gz && (cd cffi-$CFFI_VERSION && python setup.py build_ext --force && python setup.py build_py \
+    && cp -r build/lib*/* $OUT/site-packages/)
+  
+  pip install --no-deps --no-compile --target $OUT/site-packages pycparser six
+  
+  export CRYPTOGRAPHY_DONT_BUILD_RUST=1
+  tar xzf cryptography-$CRYPTOGRAPHY_VERSION.tar.gz && cd cryptography-$CRYPTOGRAPHY_VERSION
+  python setup.py build_ext --force
+  python setup.py build_py
+  cp -r build/lib*/cryptography $OUT/site-packages/
+  shell: /usr/bin/bash -e {0}
+  env:
+    OPENSSL_VERSION: 1.1.1w
+    LIBFFI_VERSION: 3.3
+    PYCRYPTODOME_VERSION: 3.20.0
+    PYDANTIC_VERSION: 1.10.18
+    TYPING_EXT_VERSION: 4.7.1
+    CFFI_VERSION: 1.15.1
+    CRYPTOGRAPHY_VERSION: 3.3.2
+    EXT_SUFFIX: .cpython-310-darwin.so
+    pythonLocation: /opt/hostedtoolcache/Python/3.10.22/x64
+    PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.10.22/x64/lib/pkgconfig
+    Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.10.22/x64
+    Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.10.22/x64
+    Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.10.22/x64
+    LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.10.22/x64/lib
+    SDK: /home/runner/sdkdl/iPhoneOS6.1.sdk
+    BIN: /home/runner/ios-toolchain/bin
+    XAR: /home/runner/ios-toolchain/bin/ar
+    XRANLIB: /home/runner/ios-toolchain/bin/llvm-ranlib
+    PYINC: /home/runner/work/xray/xray/pyroot/include/python3.10
+    PREFIX: /home/runner/deps
+    OUT: /home/runner/work/xray/xray/out
+    XCC: /home/runner/ios-toolchain/bin/clang -target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot /home/runner/sdkdl/iPhoneOS6.1.sdk -fno-optimize-sibling-calls
+    XLD: /home/runner/ios-toolchain/bin/clang -target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot /home/runner/sdkdl/iPhoneOS6.1.sdk -fno-optimize-sibling-calls -bundle -undefined dynamic_lookup
+Collecting cffi==1.15.1
+  Downloading cffi-1.15.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (1.1 kB)
+Collecting setuptools-rust
+  Downloading setuptools_rust-1.14.0-py3-none-any.whl.metadata (9.7 kB)
+Collecting pycparser (from cffi==1.15.1)
+  Downloading pycparser-3.11-py3-none-any.whl.metadata (8.2 kB)
+Collecting setuptools>=83.0 (from setuptools-rust)
+  Downloading setuptools-84.2.1-py3-none-any.whl.metadata (6.6 kB)
+Collecting semantic_version<3,>=2.8.2 (from setuptools-rust)
+  Downloading semantic_version-2.10.0-py2.py3-none-any.whl.metadata (9.7 kB)
+Downloading cffi-1.15.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (441 kB)
+Downloading setuptools_rust-1.14.0-py3-none-any.whl (30 kB)
+Downloading semantic_version-2.10.0-py2.py3-none-any.whl (15 kB)
+Downloading setuptools-84.2.1-py3-none-any.whl (876 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 876.3/876.3 kB 45.1 MB/s  0:00:00
+Downloading pycparser-3.11-py3-none-any.whl (51 kB)
+Installing collected packages: setuptools, semantic_version, pycparser, setuptools-rust, cffi
+  Attempting uninstall: setuptools
+    Found existing installation: setuptools 79.0.1
+    Uninstalling setuptools-79.0.1:
+      Successfully uninstalled setuptools-79.0.1
+
+Successfully installed cffi-1.15.1 pycparser-3.11 semantic_version-2.10.0 setuptools-84.2.1 setuptools-rust-1.14.0
+Collecting cffi==1.15.1
+  Downloading cffi-1.15.1.tar.gz (508 kB)
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting cryptography==3.3.2
+  Downloading cryptography-3.3.2.tar.gz (539 kB)
+     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 539.9/539.9 kB 16.6 MB/s  0:00:00
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Saved ./cffi-1.15.1.tar.gz
+Saved ./cryptography-3.3.2.tar.gz
+Successfully downloaded cffi cryptography
+_configtest.c:1:1: error: thread-local storage is not supported for the current target
+__thread int some_threadlocal_variable_42;
+^
+1 error generated.
+Note: will not use '__thread' in the C code
+***** The above error message can be safely ignored.
+
+/opt/hostedtoolcache/Python/3.10.22/x64/lib/python3.10/site-packages/setuptools/dist.py:765: SetuptoolsDeprecationWarning: License classifiers are deprecated.
+!!
+
+        ********************************************************************************
+        Please consider removing the following classifiers in favor of a SPDX license expression:
+
+        License :: OSI Approved :: MIT License
+
+        See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details.
+        ********************************************************************************
+
+!!
+  self._finalize_license_expression()
+running build_ext
+building '_cffi_backend' extension
+/home/runner/ios-toolchain/bin/clang -target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot /home/runner/sdkdl/iPhoneOS6.1.sdk -fno-optimize-sibling-calls -I/home/runner/work/xray/xray/pyroot/include/python3.10 -I/home/runner/deps/include -O2 -fPIC -fPIC -DFFI_BUILDING=1 -DHAVE_SYNC_SYNCHRONIZE -I/home/runner/deps/include -I/opt/hostedtoolcache/Python/3.10.22/x64/include/python3.10 -c c/_cffi_backend.c -o build/temp.linux-x86_64-cpython-310/c/_cffi_backend.o
+/home/runner/ios-toolchain/bin/clang -target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot /home/runner/sdkdl/iPhoneOS6.1.sdk -fno-optimize-sibling-calls -bundle -undefined dynamic_lookup -L/home/runner/deps/lib -I/home/runner/work/xray/xray/pyroot/include/python3.10 -I/home/runner/deps/include -O2 -fPIC build/temp.linux-x86_64-cpython-310/c/_cffi_backend.o -L/home/runner/deps/lib -L/opt/hostedtoolcache/Python/3.10.22/x64/lib -lffi -o build/lib.linux-x86_64-cpython-310/_cffi_backend.cpython-310-x86_64-linux-gnu.so
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+clang-10: error: unable to execute command: Segmentation fault (core dumped)
+clang-10: error: linker command failed due to signal (use -v to see invocation)
+error: Command '['/home/runner/ios-toolchain/bin/clang', '-target', 'armv7-apple-ios6.0', '-arch', 'armv7', '-miphoneos-version-min=6.0', '-isysroot', '/home/runner/sdkdl/iPhoneOS6.1.sdk', '-fno-optimize-sibling-calls', '-bundle', '-undefined', 'dynamic_lookup', '-L/home/runner/deps/lib', '-I/home/runner/work/xray/xray/pyroot/include/python3.10', '-I/home/runner/deps/include', '-O2', '-fPIC', 'build/temp.linux-x86_64-cpython-310/c/_cffi_backend.o', '-L/home/runner/deps/lib', '-L/opt/hostedtoolcache/Python/3.10.22/x64/lib', '-lffi', '-o', 'build/lib.linux-x86_64-cpython-310/_cffi_backend.cpython-310-x86_64-linux-gnu.so']' returned non-zero exit status 254.
+Error: Process completed with exit code 1.
