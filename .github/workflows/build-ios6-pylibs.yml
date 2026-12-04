@@ -83,7 +83,9 @@ jobs:
           BIN=$HOME/ios-toolchain/bin
           PYINC=$GITHUB_WORKSPACE/pyroot/include/python3.10
           test -f $PYINC/pyconfig.h || { echo "Missing pyroot/include/python3.10/pyconfig.h"; exit 1; }
-          TARGET="-target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot $SDK"
+          # -fno-optimize-sibling-calls: thumb tail-calls (b.w) to external symbols make ld64 fail with
+          # "armv7 has no pc-rel bx thumb instruction"
+          TARGET="-target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot $SDK -fno-optimize-sibling-calls"
           {
             echo "PATH=$BIN:$PATH"
             echo "PYINC=$PYINC"
@@ -135,7 +137,7 @@ jobs:
           export CROSS_TOP=$HOME/cross
           export CROSS_SDK=iPhoneOS6.1.sdk
           ./Configure iphoneos-cross no-shared no-asm no-async no-ssl3 no-comp no-hw no-engine no-tests \
-            --prefix=$PREFIX CC="$HOME/ios-toolchain/bin/clang -arch armv7 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0"
+            --prefix=$PREFIX CC="$HOME/ios-toolchain/bin/clang -arch armv7 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -fno-optimize-sibling-calls"
           make -j$(nproc) build_libs
           make install_dev
 
