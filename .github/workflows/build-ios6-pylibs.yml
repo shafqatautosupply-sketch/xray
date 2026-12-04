@@ -1,0 +1,234 @@
+name: Build Python libs for armv7 iOS 6
+
+# Put this file at .github/workflows/build-ios6-pylibs.yml
+#
+# One-time setup in the repo:
+#   1. Copy the Python headers from your phone into the repo as
+#        pyroot/include/python3.10/   (must contain Python.h AND pyconfig.h
+#        from YOUR phone's build, so struct sizes match)
+#   2. Settings > Secrets and variables > Actions > Variables:
+#        SDK_URL     direct link to an archive (.tar.gz/.tar.xz/.zip) that contains
+#                    iPhoneOS6.1.sdk/   (you can host the SDK from your phone as a
+#                    GitHub release asset in your own repo)
+#        EXT_SUFFIX  (optional) extension suffix of your phone's Python.
+#                    Check on the phone:
+#                    import importlib.machinery as m; print(m.EXTENSION_SUFFIXES)
+#                    Default used below: .cpython-310-darwin.so
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_cryptography:
+        description: "Also build OpenSSL + libffi + cffi + cryptography 3.3.2 (slow, fragile)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write   # lets the workflow commit build-output/ back to the repo
+
+env:
+  OPENSSL_VERSION: "1.1.1w"
+  LIBFFI_VERSION: "3.2.1"   # 3.3 uses page-based trampoline tables that crash old ld64
+  PYCRYPTODOME_VERSION: "3.20.0"
+  PYDANTIC_VERSION: "1.10.18"
+  TYPING_EXT_VERSION: "4.7.1"
+  CFFI_VERSION: "1.15.1"
+  CRYPTOGRAPHY_VERSION: "3.3.2"
+  EXT_SUFFIX: ${{ vars.EXT_SUFFIX || '.cpython-310-darwin.so' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"   # host Python, same minor version as the phone
+
+      - name: Install host packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential perl pkg-config xz-utils unzip curl git
+          # the prebuilt clang needs libtinfo.so.5 (and libz3)
+          sudo apt-get install -y libtinfo5 libz3-4 || true
+          if [ ! -e /usr/lib/x86_64-linux-gnu/libtinfo.so.5 ]; then
+            sudo ln -s /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /usr/lib/x86_64-linux-gnu/libtinfo.so.5
+          fi
+          pip install setuptools wheel six
+
+      - name: Install iOS cross toolchain (sbingner clang/ld64, as used by Theos)
+        run: |
+          curl -fL -o tc.tar.lzma \
+            https://github.com/sbingner/llvm-project/releases/download/v10.0.0-2/linux-ios-arm64e-clang-toolchain.tar.lzma
+          mkdir -p $HOME/tc-extract
+          tar --lzma -xf tc.tar.lzma -C $HOME/tc-extract
+          mv $HOME/tc-extract/ios-arm64e-clang-toolchain $HOME/ios-toolchain
+          ls $HOME/ios-toolchain/bin | head -40
+          ldd $HOME/ios-toolchain/bin/clang | grep 'not found' || echo 'clang: all shared libs found'
+
+      - name: Fetch iOS 6.1 SDK
+        run: |
+          test -n "${{ vars.SDK_URL }}" || { echo "Set the SDK_URL repo variable"; exit 1; }
+          mkdir -p $HOME/sdkdl && cd $HOME/sdkdl
+          curl -fL "${{ vars.SDK_URL }}" -o sdk.bin
+          case "${{ vars.SDK_URL }}" in
+            *.zip) unzip -q sdk.bin ;;
+            *.tar.xz|*.txz) tar -xJf sdk.bin ;;
+            *) tar -xzf sdk.bin ;;
+          esac
+          SDK=$(find $HOME/sdkdl -maxdepth 3 -type d -name 'iPhoneOS6*.sdk' | head -1)
+          test -n "$SDK" || { echo "No iPhoneOS6*.sdk found in archive"; exit 1; }
+          echo "SDK=$SDK" >> $GITHUB_ENV
+
+      - name: Set cross environment
+        run: |
+          # NOTE: BIN is deliberately NOT added to PATH: its as/ld/ar would shadow the host's and break gcc
+          BIN=$HOME/ios-toolchain/bin
+          PYINC=$GITHUB_WORKSPACE/pyroot/include/python3.10
+          test -f $PYINC/pyconfig.h || { echo "Missing pyroot/include/python3.10/pyconfig.h"; exit 1; }
+          # -fno-optimize-sibling-calls: thumb tail-calls (b.w) to external symbols make ld64 fail with
+          # "armv7 has no pc-rel bx thumb instruction"
+          TARGET="-target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot $SDK -fno-optimize-sibling-calls"
+          {
+            echo "BIN=$BIN"
+            echo "XAR=$(ls $BIN/ar $BIN/*-ar 2>/dev/null | head -1)"
+            echo "XRANLIB=$(ls $BIN/ranlib $BIN/*-ranlib 2>/dev/null | head -1)"
+            echo "PYINC=$PYINC"
+            echo "PREFIX=$HOME/deps"
+            echo "OUT=$GITHUB_WORKSPACE/out"
+            echo "XCC=$BIN/clang $TARGET"
+            echo "XLD=$BIN/clang $TARGET -bundle -undefined dynamic_lookup"
+          } >> $GITHUB_ENV
+          mkdir -p $HOME/deps $GITHUB_WORKSPACE/out/site-packages
+
+      - name: Smoke test the toolchain
+        run: |
+          printf 'int main(void){return 0;}\n' > t.c
+          $XCC -c t.c -o t.o
+          file t.o || true
+          $BIN/otool -l t.o 2>/dev/null | grep -A3 LC_VERSION_MIN || true
+
+      # ---------- pure Python: pydantic v1 ----------
+      - name: pydantic 1.10 (pure Python)
+        run: |
+          SKIP_CYTHON=1 pip install --no-deps --no-binary :all: --no-compile \
+            --target $OUT/site-packages \
+            pydantic==$PYDANTIC_VERSION typing_extensions==$TYPING_EXT_VERSION
+          find $OUT/site-packages -name '*.so' -print   # should print nothing
+
+      # ---------- C extension: pycryptodome ----------
+      - name: pycryptodome (cross-compiled)
+        run: |
+          mkdir -p $HOME/src && cd $HOME/src
+          pip download --no-deps --no-binary :all: --no-build-isolation pycryptodome==$PYCRYPTODOME_VERSION
+          tar xzf pycryptodome-*.tar.gz && cd pycryptodome-*/
+          export CC="$XCC" LDSHARED="$XLD" CFLAGS="-I$PYINC -O2 -fPIC" LDFLAGS=""
+          python setup.py build_ext --force
+          python setup.py build_py
+          mkdir -p $OUT/site-packages
+          cp -r build/lib*/Crypto $OUT/site-packages/
+          [ -d build/lib*/Cryptodome ] && cp -r build/lib*/Cryptodome $OUT/site-packages/ || true
+
+      # ---------- OpenSSL / libffi / cffi / cryptography ----------
+      - name: OpenSSL (static, armv7 iOS)
+        if: ${{ inputs.build_cryptography }}
+        run: |
+          cd $HOME/src
+          curl -fLO https://www.openssl.org/source/openssl-$OPENSSL_VERSION.tar.gz
+          tar xzf openssl-$OPENSSL_VERSION.tar.gz && cd openssl-$OPENSSL_VERSION
+          # iphoneos-cross expects $CROSS_TOP/SDKs/$CROSS_SDK
+          mkdir -p $HOME/cross/SDKs
+          ln -sfn $SDK $HOME/cross/SDKs/iPhoneOS6.1.sdk
+          export CROSS_TOP=$HOME/cross
+          export CROSS_SDK=iPhoneOS6.1.sdk
+          ./Configure iphoneos-cross no-shared no-asm no-async no-ssl3 no-comp no-hw no-engine no-tests \
+            --prefix=$PREFIX AR="$XAR" RANLIB="$XRANLIB" CC="$HOME/ios-toolchain/bin/clang -arch armv7 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0 -fno-optimize-sibling-calls"
+          make -j$(nproc) build_libs
+          make install_dev
+
+      - name: libffi (static, armv7 iOS)
+        if: ${{ inputs.build_cryptography }}
+        run: |
+          cd $HOME/src
+          curl -fLO https://sourceware.org/pub/libffi/libffi-$LIBFFI_VERSION.tar.gz \
+            || curl -fLO https://github.com/libffi/libffi/releases/download/v$LIBFFI_VERSION/libffi-$LIBFFI_VERSION.tar.gz
+          tar xzf libffi-$LIBFFI_VERSION.tar.gz && cd libffi-$LIBFFI_VERSION
+          # iOS 6.1 SDK headers lack PAGE_MAX_SIZE/PAGE_MAX_SHIFT (armv7 iOS = 4 KB pages)
+          PG="-DPAGE_MAX_SIZE=4096 -DPAGE_MAX_SHIFT=12"
+          ./configure --host=arm-apple-darwin --disable-shared --enable-static \
+            --prefix=$PREFIX CC="$XCC" AR="$XAR" RANLIB="$XRANLIB" CFLAGS="-O2 -fPIC $PG" CPPFLAGS="$PG" CCASFLAGS="$PG"
+          make -j$(nproc)
+          make install
+
+      - name: Check libffi.a / link test (diagnostics)
+        if: ${{ inputs.build_cryptography }}
+        run: |
+          echo "XAR=$XAR  XRANLIB=$XRANLIB"
+          ls -la $PREFIX/lib
+          # rebuild the archive index with the cross ranlib (host ranlib can't index Mach-O)
+          [ -n "$XRANLIB" ] && "$XRANLIB" $PREFIX/lib/libffi.a || echo "no cross ranlib found"
+          file $PREFIX/lib/libffi.a || true
+          ls $BIN
+          FFI_INC=$(for d in $PREFIX/include $PREFIX/lib/libffi-*/include; do [ -d "$d" ] && printf -- '-I%s ' "$d"; done)
+          echo "FFI_INC=$FFI_INC"
+          # minimal bundle link against libffi, so a crash here is not blamed on cffi
+          printf '#include <ffi.h>\nint f(void){ffi_cif c;return (int)ffi_prep_cif(&c,FFI_DEFAULT_ABI,0,&ffi_type_void,0);}\n' > lt.c
+          $XCC $FFI_INC -fPIC -c lt.c -o lt.o
+          echo "--- link WITHOUT libffi.a"; $XLD lt.o -o lt0.so && echo "link OK" || echo "LINK FAILED"
+          echo "--- link WITH libffi.a";    $XLD lt.o $PREFIX/lib/libffi.a -o lt.so && echo "link OK" || echo "LINK FAILED"
+          echo "--- members of libffi.a"; $BIN/ar t $PREFIX/lib/libffi.a 2>/dev/null || "$XAR" t $PREFIX/lib/libffi.a || true
+
+      - name: cffi + cryptography 3.3.2 (cross-compiled)
+        if: ${{ inputs.build_cryptography }}
+        run: |
+          # host cffi is needed at build time to generate cryptography's C source
+          pip install cffi==$CFFI_VERSION setuptools-rust
+          cd $HOME/src
+          pip download --no-deps --no-binary :all: --no-build-isolation cffi==$CFFI_VERSION cryptography==$CRYPTOGRAPHY_VERSION
+          export CC="$XCC" LDSHARED="$XLD"
+          FFI_INC=$(for d in $PREFIX/include $PREFIX/lib/libffi-*/include; do [ -d "$d" ] && printf -- '-I%s ' "$d"; done)
+          export CFLAGS="-I$PYINC $FFI_INC -O2 -fPIC"
+          export LDFLAGS="-L$PREFIX/lib"
+          export PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig
+
+          tar xzf cffi-$CFFI_VERSION.tar.gz && (cd cffi-$CFFI_VERSION && python setup.py build_ext --force && python setup.py build_py \
+            && cp -r build/lib*/* $OUT/site-packages/)
+
+          pip install --no-deps --no-compile --target $OUT/site-packages pycparser six
+
+          export CRYPTOGRAPHY_DONT_BUILD_RUST=1
+          tar xzf cryptography-$CRYPTOGRAPHY_VERSION.tar.gz && cd cryptography-$CRYPTOGRAPHY_VERSION
+          python setup.py build_ext --force
+          python setup.py build_py
+          cp -r build/lib*/cryptography $OUT/site-packages/
+
+      # ---------- package ----------
+      - name: Rename extensions to the phone's suffix and verify
+        run: |
+          cd $OUT/site-packages
+          find . -name '*.cpython-310-x86_64-linux-gnu.so' | while read f; do
+            mv "$f" "${f%.cpython-310-x86_64-linux-gnu.so}${EXT_SUFFIX}"
+          done
+          echo "--- extension modules ---"
+          find . -name '*.so' | while read f; do
+            echo "$f"; file "$f" || true
+            $BIN/otool -hv "$f" 2>/dev/null | grep -i -E 'ARM|armv7' || echo "  !! not armv7 Mach-O? check"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios6-armv7-site-packages
+          path: out/site-packages
+
+      - name: Commit built files to build-output/ in the repo
+        run: |
+          rm -rf build-output
+          mkdir -p build-output
+          cp -r out/site-packages build-output/site-packages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f build-output
+          git commit -m "Build armv7 iOS 6 python libs (run ${{ github.run_number }})" || { echo "nothing to commit"; exit 0; }
+          git pull --rebase origin ${{ github.ref_name }} || true
+          git push origin HEAD:${{ github.ref_name }}
