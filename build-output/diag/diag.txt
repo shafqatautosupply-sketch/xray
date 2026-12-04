@@ -1,0 +1,70 @@
+XAR=/home/runner/ios-toolchain/bin/ar  XRANLIB=/home/runner/ios-toolchain/bin/llvm-ranlib   libffi_no_trampoline=true
+total 3340
+drwxr-xr-x 4 runner runner    4096 Dec  4 14:44 .
+drwxr-xr-x 5 runner runner    4096 Dec  4 14:44 ..
+-rw-r--r-- 1 runner runner 2794440 Dec  4 14:43 libcrypto.a
+drwxr-xr-x 3 runner runner    4096 Dec  4 14:44 libffi-3.2.1
+-rw-r--r-- 1 runner runner   18448 Dec  4 14:44 libffi.a
+-rwxr-xr-x 1 runner runner     870 Dec  4 14:44 libffi.la
+-rw-r--r-- 1 runner runner  581256 Dec  4 14:43 libssl.a
+drwxr-xr-x 2 runner runner    4096 Dec  4 14:44 pkgconfig
+/home/runner/deps/lib/libffi.a: current ar archive random library
+FFI_INC=-I/home/runner/deps/include -I/home/runner/deps/lib/libffi-3.2.1/include 
+--- link WITHOUT libffi.a
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+link OK
+--- link WITH libffi.a
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+clang-10: error: unable to execute command: Segmentation fault (core dumped)
+clang-10: error: linker command failed due to signal (use -v to see invocation)
+LINK FAILED
+--- members of libffi.a
+__.SYMDEF SORTED
+prep_cif.o
+types.o
+raw_api.o
+java_raw_api.o
+closures.o
+sysv.o
+ffi.o
+trampoline.o
+=== BISECT: link lt.o + each extracted member separately ===
+OK    closures.o
+OK    ffi.o
+OK    java_raw_api.o
+OK    prep_cif.o
+OK    raw_api.o
+OK    sysv.o
+OK    trampoline.o
+OK    types.o
+=== all members except one (drop each in turn) ===
+FAIL  without closures.o
+OK    without ffi.o
+FAIL  without java_raw_api.o
+FAIL  without prep_cif.o
+FAIL  without raw_api.o
+OK    without sysv.o
+FAIL  without trampoline.o
+FAIL  without types.o
+=== verbose link WITH libffi.a (tail) ===
+clang version 10.0.0 (git@git.elucubratus.com:elucubratus/packages/llvm-project.git e9aca56da1cd141e5efad838ecfe4586c53cdefa)
+Target: arm-apple-ios6.0
+Thread model: posix
+InstalledDir: /home/runner/ios-toolchain/bin
+ "/home/runner/ios-toolchain/bin/ld" -dynamic -arch armv7 -bundle -platform_version ios 6.0.0 0.0.0 -syslibroot /home/runner/sdkdl/iPhoneOS6.1.sdk -undefined dynamic_lookup -undefined dynamic_lookup -o lt.so -why_load lt.o /home/runner/deps/lib/libffi.a -lSystem
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+clang-10: error: unable to execute command: Segmentation fault (core dumped)
+clang-10: error: linker command failed due to signal (use -v to see invocation)
+=== otool -l on trampoline.o (sections) ===
+  cmdsize 124
+  segname 
+   vmsize 0x00000ff0
+ filesize 4080
+  sectname __text
+   segname __TEXT
+      size 0x00000ff0
+     align 2^12 (4096)
+  cmdsize 16
+ cmdsize 24
+ strsize 36
+        cmdsize 80
