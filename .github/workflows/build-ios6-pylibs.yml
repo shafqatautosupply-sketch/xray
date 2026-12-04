@@ -160,6 +160,20 @@ jobs:
           make -j$(nproc)
           make install
 
+      - name: Check libffi.a / link test (diagnostics)
+        if: ${{ inputs.build_cryptography }}
+        run: |
+          echo "XAR=$XAR  XRANLIB=$XRANLIB"
+          ls -la $PREFIX/lib
+          # rebuild the archive index with the cross ranlib (host ranlib can't index Mach-O)
+          [ -n "$XRANLIB" ] && "$XRANLIB" $PREFIX/lib/libffi.a || echo "no cross ranlib found"
+          file $PREFIX/lib/libffi.a || true
+          ls $BIN
+          # minimal bundle link against libffi, so a crash here is not blamed on cffi
+          printf '#include <ffi.h>\nint f(void){ffi_cif c;return (int)ffi_prep_cif(&c,FFI_DEFAULT_ABI,0,&ffi_type_void,0);}\n' > lt.c
+          $XCC -I$PREFIX/include -fPIC -c lt.c -o lt.o
+          $XLD lt.o $PREFIX/lib/libffi.a -o lt.so && echo "link OK" || echo "LINK FAILED (see above)"
+
       - name: cffi + cryptography 3.3.2 (cross-compiled)
         if: ${{ inputs.build_cryptography }}
         run: |
