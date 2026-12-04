@@ -8,12 +8,14 @@ name: Build Python libs for armv7 iOS 6
 #        from YOUR phone's build, so struct sizes match)
 #   2. Settings > Secrets and variables > Actions > Variables:
 #        SDK_URL     direct link to an archive (.tar.gz/.tar.xz/.zip) that contains
-#                    iPhoneOS6.1.sdk/   (you can host the SDK from your phone as a
-#                    GitHub release asset in your own repo)
+#                    iPhoneOS6.1.sdk/
 #        EXT_SUFFIX  (optional) extension suffix of your phone's Python.
 #                    Check on the phone:
 #                    import importlib.machinery as m; print(m.EXTENSION_SUFFIXES)
 #                    Default used below: .cpython-310-darwin.so
+#
+# Diagnostics from every run are committed to build-output/diag/diag.txt
+# and also uploaded as the artifact "ios6-diagnostics" (even if the run fails).
 
 on:
   workflow_dispatch:
@@ -22,13 +24,17 @@ on:
         description: "Also build OpenSSL + libffi + cffi + cryptography 3.3.2 (slow, fragile)"
         type: boolean
         default: false
+      libffi_no_trampoline:
+        description: "Build libffi WITHOUT the page-based closure trampoline table (trampoline.S). Try this if ld64 segfaults when linking libffi.a"
+        type: boolean
+        default: true
 
 permissions:
   contents: write   # lets the workflow commit build-output/ back to the repo
 
 env:
   OPENSSL_VERSION: "1.1.1w"
-  LIBFFI_VERSION: "3.2.1"   # 3.3 uses page-based trampoline tables that crash old ld64
+  LIBFFI_VERSION: "3.2.1"
   PYCRYPTODOME_VERSION: "3.20.0"
   PYDANTIC_VERSION: "1.10.18"
   TYPING_EXT_VERSION: "4.7.1"
@@ -100,7 +106,7 @@ jobs:
             echo "XCC=$BIN/clang $TARGET"
             echo "XLD=$BIN/clang $TARGET -bundle -undefined dynamic_lookup"
           } >> $GITHUB_ENV
-          mkdir -p $HOME/deps $GITHUB_WORKSPACE/out/site-packages
+          mkdir -p $HOME/deps $GITHUB_WORKSPACE/out/site-packages $GITHUB_WORKSPACE/out/diag
 
       - name: Smoke test the toolchain
         run: |
@@ -156,28 +162,75 @@ jobs:
           tar xzf libffi-$LIBFFI_VERSION.tar.gz && cd libffi-$LIBFFI_VERSION
           # iOS 6.1 SDK headers lack PAGE_MAX_SIZE/PAGE_MAX_SHIFT (armv7 iOS = 4 KB pages)
           PG="-DPAGE_MAX_SIZE=4096 -DPAGE_MAX_SHIFT=12"
+          NT=""
+          if [ "${{ inputs.libffi_no_trampoline }}" = "true" ]; then
+            NT="-DFFI_EXEC_TRAMPOLINE_TABLE=0"
+          fi
           ./configure --host=arm-apple-darwin --disable-shared --enable-static \
-            --prefix=$PREFIX CC="$XCC" AR="$XAR" RANLIB="$XRANLIB" CFLAGS="-O2 -fPIC $PG" CPPFLAGS="$PG" CCASFLAGS="$PG"
+            --prefix=$PREFIX CC="$XCC" AR="$XAR" RANLIB="$XRANLIB" \
+            CFLAGS="-O2 -fPIC $PG $NT" CPPFLAGS="$PG $NT" CCASFLAGS="$PG $NT"
+
+          {
+            echo "=== libffi config probe (FFI_EXEC_TRAMPOLINE_TABLE usage) ==="
+            grep -rn "FFI_EXEC_TRAMPOLINE_TABLE" fficonfig.h src/arm/ src/closures.c || true
+            echo "=== Makefile mentions of trampoline ==="
+            grep -n "trampoline" Makefile | head -30 || true
+            echo "=== ARM sources ==="
+            ls src/arm/ || true
+          } 2>&1 | tee $OUT/diag/libffi-probe.txt
+
+          if [ -n "$NT" ]; then
+            # configure may force the table on for Darwin; make sure it is off
+            sed -i 's/^#define FFI_EXEC_TRAMPOLINE_TABLE 1/#define FFI_EXEC_TRAMPOLINE_TABLE 0/' fficonfig.h || true
+            echo "fficonfig.h after patch:"; grep -n "FFI_EXEC_TRAMPOLINE_TABLE" fficonfig.h || echo "  (not in fficonfig.h)"
+          fi
+
           make -j$(nproc)
           make install
+
+          {
+            echo "=== trampoline-related symbols in libffi.a ==="
+            $BIN/nm $PREFIX/lib/libffi.a 2>&1 | grep -i -E 'tramp|^.*:$' | grep -i -B1 tramp || echo "  none"
+          } 2>&1 | tee -a $OUT/diag/libffi-probe.txt
 
       - name: Check libffi.a / link test (diagnostics)
         if: ${{ inputs.build_cryptography }}
         run: |
-          echo "XAR=$XAR  XRANLIB=$XRANLIB"
-          ls -la $PREFIX/lib
-          # rebuild the archive index with the cross ranlib (host ranlib can't index Mach-O)
-          [ -n "$XRANLIB" ] && "$XRANLIB" $PREFIX/lib/libffi.a || echo "no cross ranlib found"
-          file $PREFIX/lib/libffi.a || true
-          ls $BIN
-          FFI_INC=$(for d in $PREFIX/include $PREFIX/lib/libffi-*/include; do [ -d "$d" ] && printf -- '-I%s ' "$d"; done)
-          echo "FFI_INC=$FFI_INC"
-          # minimal bundle link against libffi, so a crash here is not blamed on cffi
-          printf '#include <ffi.h>\nint f(void){ffi_cif c;return (int)ffi_prep_cif(&c,FFI_DEFAULT_ABI,0,&ffi_type_void,0);}\n' > lt.c
-          $XCC $FFI_INC -fPIC -c lt.c -o lt.o
-          echo "--- link WITHOUT libffi.a"; $XLD lt.o -o lt0.so && echo "link OK" || echo "LINK FAILED"
-          echo "--- link WITH libffi.a";    $XLD lt.o $PREFIX/lib/libffi.a -o lt.so && echo "link OK" || echo "LINK FAILED"
-          echo "--- members of libffi.a"; $BIN/ar t $PREFIX/lib/libffi.a 2>/dev/null || "$XAR" t $PREFIX/lib/libffi.a || true
+          {
+            echo "XAR=$XAR  XRANLIB=$XRANLIB   libffi_no_trampoline=${{ inputs.libffi_no_trampoline }}"
+            ls -la $PREFIX/lib
+            # rebuild the archive index with the cross ranlib (host ranlib can't index Mach-O)
+            [ -n "$XRANLIB" ] && "$XRANLIB" $PREFIX/lib/libffi.a || echo "no cross ranlib found"
+            file $PREFIX/lib/libffi.a || true
+            FFI_INC=$(for d in $PREFIX/include $PREFIX/lib/libffi-*/include; do [ -d "$d" ] && printf -- '-I%s ' "$d"; done)
+            echo "FFI_INC=$FFI_INC"
+            printf '#include <ffi.h>\nint f(void){ffi_cif c;return (int)ffi_prep_cif(&c,FFI_DEFAULT_ABI,0,&ffi_type_void,0);}\n' > lt.c
+            $XCC $FFI_INC -fPIC -c lt.c -o lt.o
+            echo "--- link WITHOUT libffi.a"; $XLD lt.o -o lt0.so && echo "link OK" || echo "LINK FAILED"
+            echo "--- link WITH libffi.a";    $XLD lt.o $PREFIX/lib/libffi.a -o lt.so && echo "link OK" || echo "LINK FAILED"
+            echo "--- members of libffi.a"; "$XAR" t $PREFIX/lib/libffi.a || true
+
+            echo "=== BISECT: link lt.o + each extracted member separately ==="
+            rm -rf $HOME/ffi_x && mkdir -p $HOME/ffi_x
+            (cd $HOME/ffi_x && "$XAR" x $PREFIX/lib/libffi.a)
+            for o in $HOME/ffi_x/*.o; do
+              if $XLD lt.o $o -o bis.so >/dev/null 2>&1; then echo "OK    $(basename $o)"; else echo "FAIL  $(basename $o)"; fi
+            done
+
+            echo "=== all members except one (drop each in turn) ==="
+            for skip in $HOME/ffi_x/*.o; do
+              others=$(ls $HOME/ffi_x/*.o | grep -v "$(basename $skip)\$")
+              if $XLD lt.o $others -o bis2.so >/dev/null 2>&1; then echo "OK    without $(basename $skip)"; else echo "FAIL  without $(basename $skip)"; fi
+            done
+
+            echo "=== verbose link WITH libffi.a (tail) ==="
+            $XLD -v -Wl,-why_load lt.o $PREFIX/lib/libffi.a -o lt.so 2>&1 | tail -25 || true
+
+            echo "=== otool -l on trampoline.o (sections) ==="
+            [ -f $HOME/ffi_x/trampoline.o ] && $BIN/otool -l $HOME/ffi_x/trampoline.o | grep -E 'sectname|segname|align|size' | head -30 || echo "no trampoline.o"
+          } 2>&1 | tee $OUT/diag/diag.txt
+          # never fail the workflow here: this step is only information
+          exit 0
 
       - name: cffi + cryptography 3.3.2 (cross-compiled)
         if: ${{ inputs.build_cryptography }}
@@ -210,22 +263,36 @@ jobs:
           find . -name '*.cpython-310-x86_64-linux-gnu.so' | while read f; do
             mv "$f" "${f%.cpython-310-x86_64-linux-gnu.so}${EXT_SUFFIX}"
           done
-          echo "--- extension modules ---"
-          find . -name '*.so' | while read f; do
-            echo "$f"; file "$f" || true
-            $BIN/otool -hv "$f" 2>/dev/null | grep -i -E 'ARM|armv7' || echo "  !! not armv7 Mach-O? check"
-          done
+          {
+            echo "--- extension modules ---"
+            find . -name '*.so' | while read f; do
+              echo "$f"; file "$f" || true
+              $BIN/otool -hv "$f" 2>/dev/null | grep -i -E 'ARM|armv7' || echo "  !! not armv7 Mach-O? check"
+              echo "  undefined/dynamic symbols (first 15):"
+              $BIN/nm -u "$f" 2>/dev/null | head -15
+            done
+          } 2>&1 | tee $OUT/diag/extensions.txt
 
       - uses: actions/upload-artifact@v4
         with:
           name: ios6-armv7-site-packages
           path: out/site-packages
 
-      - name: Commit built files to build-output/ in the repo
+      - name: Upload diagnostics
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios6-diagnostics
+          path: out/diag
+          if-no-files-found: ignore
+
+      - name: Commit built files + diagnostics to build-output/ in the repo
+        if: ${{ always() }}
         run: |
           rm -rf build-output
-          mkdir -p build-output
-          cp -r out/site-packages build-output/site-packages
+          mkdir -p build-output/diag
+          [ -d out/site-packages ] && cp -r out/site-packages build-output/site-packages || true
+          [ -d out/diag ] && cp -r out/diag/. build-output/diag/ || true
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -f build-output
