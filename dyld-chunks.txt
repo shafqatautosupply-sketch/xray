@@ -47,15 +47,22 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential perl pkg-config xz-utils unzip curl git
+          # the prebuilt clang needs libtinfo.so.5 (and libz3)
+          sudo apt-get install -y libtinfo5 libz3-4 || true
+          if [ ! -e /usr/lib/x86_64-linux-gnu/libtinfo.so.5 ]; then
+            sudo ln -s /usr/lib/x86_64-linux-gnu/libtinfo.so.6 /usr/lib/x86_64-linux-gnu/libtinfo.so.5
+          fi
           pip install setuptools wheel six
 
-      - name: Install iOS cross toolchain (Theos linux toolchain)
+      - name: Install iOS cross toolchain (sbingner clang/ld64, as used by Theos)
         run: |
-          git clone --depth=1 --recursive https://github.com/theos/theos.git $HOME/theos
-          mkdir -p $HOME/theos/toolchain/linux/iphone
-          curl -fL https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain.tar.xz \
-            | tar -xJ -C $HOME/theos/toolchain/linux/iphone --strip-components=1
-          ls $HOME/theos/toolchain/linux/iphone/bin | head -30
+          curl -fL -o tc.tar.lzma \
+            https://github.com/sbingner/llvm-project/releases/download/v10.0.0-2/linux-ios-arm64e-clang-toolchain.tar.lzma
+          mkdir -p $HOME/tc-extract
+          tar --lzma -xf tc.tar.lzma -C $HOME/tc-extract
+          mv $HOME/tc-extract/ios-arm64e-clang-toolchain $HOME/ios-toolchain
+          ls $HOME/ios-toolchain/bin | head -40
+          ldd $HOME/ios-toolchain/bin/clang | grep 'not found' || echo 'clang: all shared libs found'
 
       - name: Fetch iOS 6.1 SDK
         run: |
@@ -73,7 +80,7 @@ jobs:
 
       - name: Set cross environment
         run: |
-          BIN=$HOME/theos/toolchain/linux/iphone/bin
+          BIN=$HOME/ios-toolchain/bin
           PYINC=$GITHUB_WORKSPACE/pyroot/include/python3.10
           test -f $PYINC/pyconfig.h || { echo "Missing pyroot/include/python3.10/pyconfig.h"; exit 1; }
           TARGET="-target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot $SDK"
@@ -128,7 +135,7 @@ jobs:
           export CROSS_TOP=$HOME/cross
           export CROSS_SDK=iPhoneOS6.1.sdk
           ./Configure iphoneos-cross no-shared no-asm no-async no-ssl3 no-comp no-hw no-engine no-tests \
-            --prefix=$PREFIX CC="$HOME/theos/toolchain/linux/iphone/bin/clang -arch armv7 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0"
+            --prefix=$PREFIX CC="$HOME/ios-toolchain/bin/clang -arch armv7 -target armv7-apple-ios6.0 -miphoneos-version-min=6.0"
           make -j$(nproc) build_libs
           make install_dev
 
