@@ -14,8 +14,9 @@ name: Build Python libs for armv7 iOS 6
 #                    import importlib.machinery as m; print(m.EXTENSION_SUFFIXES)
 #                    Default used below: .cpython-310-darwin.so
 #
-# Diagnostics from every run are committed to build-output/diag/diag.txt
-# and also uploaded as the artifact "ios6-diagnostics" (even if the run fails).
+# Diagnostics from every run are committed to build-output/diag/ (diag.txt,
+# ffi-variants.txt) and also uploaded as the artifact "ios6-diagnostics"
+# (even if the run fails).
 
 on:
   workflow_dispatch:
@@ -24,10 +25,6 @@ on:
         description: "Also build OpenSSL + libffi + cffi + cryptography 3.3.2 (slow, fragile)"
         type: boolean
         default: false
-      libffi_no_trampoline:
-        description: "Build libffi WITHOUT the page-based closure trampoline table (trampoline.S). Try this if ld64 segfaults when linking libffi.a"
-        type: boolean
-        default: true
 
 permissions:
   contents: write   # lets the workflow commit build-output/ back to the repo
@@ -153,83 +150,79 @@ jobs:
           make -j$(nproc) build_libs
           make install_dev
 
-      - name: libffi (static, armv7 iOS)
+      - name: libffi variants (build, link-test, pick the first that links)
         if: ${{ inputs.build_cryptography }}
         run: |
+          sudo apt-get install -y gdb || true
           cd $HOME/src
           curl -fLO https://sourceware.org/pub/libffi/libffi-$LIBFFI_VERSION.tar.gz \
             || curl -fLO https://github.com/libffi/libffi/releases/download/v$LIBFFI_VERSION/libffi-$LIBFFI_VERSION.tar.gz
-          tar xzf libffi-$LIBFFI_VERSION.tar.gz && cd libffi-$LIBFFI_VERSION
+          tar xzf libffi-$LIBFFI_VERSION.tar.gz
           # iOS 6.1 SDK headers lack PAGE_MAX_SIZE/PAGE_MAX_SHIFT (armv7 iOS = 4 KB pages)
           PG="-DPAGE_MAX_SIZE=4096 -DPAGE_MAX_SHIFT=12"
-          NT=""
-          if [ "${{ inputs.libffi_no_trampoline }}" = "true" ]; then
-            NT="-DFFI_EXEC_TRAMPOLINE_TABLE=0"
-          fi
-          ./configure --host=arm-apple-darwin --disable-shared --enable-static \
-            --prefix=$PREFIX CC="$XCC" AR="$XAR" RANLIB="$XRANLIB" \
-            CFLAGS="-O2 -fPIC $PG $NT" CPPFLAGS="$PG $NT" CCASFLAGS="$PG $NT"
-
+          mkdir -p $HOME/ffivar
+          # test program that pulls in the same parts of libffi that cffi uses
+          printf '#include <ffi.h>\nint f(void){ffi_cif c;void *code;ffi_closure *cl;ffi_prep_cif(&c,FFI_DEFAULT_ABI,0,&ffi_type_void,0);ffi_call(&c,(void(*)(void))0,0,0);cl=ffi_closure_alloc(sizeof(ffi_closure),&code);ffi_closure_free(cl);return (int)(long)cl;}\n' > $HOME/ffivar/lt.c
+          : > $HOME/ffivar/chosen.txt
+          LOG=$OUT/diag/ffi-variants.txt
+          : > $LOG
           {
-            echo "=== libffi config probe (FFI_EXEC_TRAMPOLINE_TABLE usage) ==="
-            grep -rn "FFI_EXEC_TRAMPOLINE_TABLE" fficonfig.h src/arm/ src/closures.c || true
-            echo "=== Makefile mentions of trampoline ==="
-            grep -n "trampoline" Makefile | head -30 || true
-            echo "=== ARM sources ==="
-            ls src/arm/ || true
-          } 2>&1 | tee $OUT/diag/libffi-probe.txt
+            for variant in thumb_tab thumb_notab arm_tab arm_notab; do
+              cd $HOME/src
+              case $variant in thumb_*) VF="" ;; arm_*) VF="-marm" ;; esac
+              case $variant in *_notab) NT="-DFFI_EXEC_TRAMPOLINE_TABLE=0" ;; *) NT="" ;; esac
+              echo "######## variant $variant   VF='$VF'  NT='$NT'"
+              rm -rf ff-$variant && cp -r libffi-$LIBFFI_VERSION ff-$variant
+              cd ff-$variant
+              if ! ( ./configure --host=arm-apple-darwin --disable-shared --enable-static \
+                       --prefix=$HOME/ffivar/$variant CC="$XCC" AR="$XAR" RANLIB="$XRANLIB" \
+                       CFLAGS="-O2 -fPIC $PG $NT $VF" CPPFLAGS="$PG $NT" CCASFLAGS="$PG $NT $VF" >cfg.log 2>&1 \
+                     && make -j$(nproc) >mk.log 2>&1 && make install >inst.log 2>&1 ); then
+                echo "BUILD FAILED"; tail -15 cfg.log; tail -15 mk.log 2>/dev/null
+                continue
+              fi
+              "$XRANLIB" $HOME/ffivar/$variant/lib/libffi.a || true
+              echo "trampoline symbols:"; $BIN/nm $HOME/ffivar/$variant/lib/libffi.a 2>&1 | grep -i tramp || echo "  none"
+              FI="-I$HOME/ffivar/$variant/lib/libffi-$LIBFFI_VERSION/include"
+              $XCC $FI -fPIC -c $HOME/ffivar/lt.c -o $HOME/ffivar/lt_$variant.o
+              if $XLD $HOME/ffivar/lt_$variant.o $HOME/ffivar/$variant/lib/libffi.a -o $HOME/ffivar/lt_$variant.so >$HOME/ffivar/ld_$variant.log 2>&1; then
+                echo "LINK OK      $variant"; echo $variant >> $HOME/ffivar/chosen.txt
+              else
+                echo "LINK FAILED  $variant"; tail -3 $HOME/ffivar/ld_$variant.log
+              fi
+            done
+          } >> $LOG 2>&1
+          cat $LOG
+          CHOSEN=$(head -1 $HOME/ffivar/chosen.txt)
+          if [ -z "$CHOSEN" ]; then echo "NO VARIANT LINKED - using thumb_tab so later steps still run"; CHOSEN=thumb_tab; fi
+          echo "CHOSEN libffi variant: $CHOSEN" | tee -a $LOG
+          echo "FFI_VARIANT=$CHOSEN" >> $GITHUB_ENV
+          cp -a $HOME/ffivar/$CHOSEN/. $PREFIX/
+          sed -i "s#$HOME/ffivar/$CHOSEN#$PREFIX#g" $PREFIX/lib/pkgconfig/libffi.pc $PREFIX/lib/libffi.la 2>/dev/null || true
 
-          if [ -n "$NT" ]; then
-            # configure may force the table on for Darwin; make sure it is off
-            sed -i 's/^#define FFI_EXEC_TRAMPOLINE_TABLE 1/#define FFI_EXEC_TRAMPOLINE_TABLE 0/' fficonfig.h || true
-            echo "fficonfig.h after patch:"; grep -n "FFI_EXEC_TRAMPOLINE_TABLE" fficonfig.h || echo "  (not in fficonfig.h)"
-          fi
-
-          make -j$(nproc)
-          make install
-
-          {
-            echo "=== trampoline-related symbols in libffi.a ==="
-            $BIN/nm $PREFIX/lib/libffi.a 2>&1 | grep -i -E 'tramp|^.*:$' | grep -i -B1 tramp || echo "  none"
-          } 2>&1 | tee -a $OUT/diag/libffi-probe.txt
-
-      - name: Check libffi.a / link test (diagnostics)
+      - name: libffi crash diagnostics (only informative, never fails)
         if: ${{ inputs.build_cryptography }}
         run: |
           {
-            echo "XAR=$XAR  XRANLIB=$XRANLIB   libffi_no_trampoline=${{ inputs.libffi_no_trampoline }}"
-            ls -la $PREFIX/lib
-            # rebuild the archive index with the cross ranlib (host ranlib can't index Mach-O)
-            [ -n "$XRANLIB" ] && "$XRANLIB" $PREFIX/lib/libffi.a || echo "no cross ranlib found"
-            file $PREFIX/lib/libffi.a || true
-            FFI_INC=$(for d in $PREFIX/include $PREFIX/lib/libffi-*/include; do [ -d "$d" ] && printf -- '-I%s ' "$d"; done)
-            echo "FFI_INC=$FFI_INC"
-            printf '#include <ffi.h>\nint f(void){ffi_cif c;return (int)ffi_prep_cif(&c,FFI_DEFAULT_ABI,0,&ffi_type_void,0);}\n' > lt.c
-            $XCC $FFI_INC -fPIC -c lt.c -o lt.o
-            echo "--- link WITHOUT libffi.a"; $XLD lt.o -o lt0.so && echo "link OK" || echo "LINK FAILED"
-            echo "--- link WITH libffi.a";    $XLD lt.o $PREFIX/lib/libffi.a -o lt.so && echo "link OK" || echo "LINK FAILED"
-            echo "--- members of libffi.a"; "$XAR" t $PREFIX/lib/libffi.a || true
-
-            echo "=== BISECT: link lt.o + each extracted member separately ==="
-            rm -rf $HOME/ffi_x && mkdir -p $HOME/ffi_x
-            (cd $HOME/ffi_x && "$XAR" x $PREFIX/lib/libffi.a)
-            for o in $HOME/ffi_x/*.o; do
-              if $XLD lt.o $o -o bis.so >/dev/null 2>&1; then echo "OK    $(basename $o)"; else echo "FAIL  $(basename $o)"; fi
-            done
-
-            echo "=== all members except one (drop each in turn) ==="
-            for skip in $HOME/ffi_x/*.o; do
-              others=$(ls $HOME/ffi_x/*.o | grep -v "$(basename $skip)\$")
-              if $XLD lt.o $others -o bis2.so >/dev/null 2>&1; then echo "OK    without $(basename $skip)"; else echo "FAIL  without $(basename $skip)"; fi
-            done
-
-            echo "=== verbose link WITH libffi.a (tail) ==="
-            $XLD -v -Wl,-why_load lt.o $PREFIX/lib/libffi.a -o lt.so 2>&1 | tail -25 || true
-
-            echo "=== otool -l on trampoline.o (sections) ==="
-            [ -f $HOME/ffi_x/trampoline.o ] && $BIN/otool -l $HOME/ffi_x/trampoline.o | grep -E 'sectname|segname|align|size' | head -30 || echo "no trampoline.o"
+            V=$HOME/ffivar/thumb_tab
+            echo "=== archive members (thumb_tab, the original variant) ==="
+            "$XAR" t $V/lib/libffi.a || true
+            rm -rf $HOME/ffi_x && mkdir -p $HOME/ffi_x && (cd $HOME/ffi_x && "$XAR" x $V/lib/libffi.a)
+            cd $HOME/ffi_x
+            echo "=== file headers ==="; for o in ffi.o sysv.o; do $BIN/otool -hv $o 2>&1 | tail -2; done
+            echo "=== relocations ffi.o (first 60) ==="; $BIN/otool -rv ffi.o 2>&1 | head -60
+            echo "=== relocations sysv.o (first 60) ==="; $BIN/otool -rv sysv.o 2>&1 | head -60
+            echo "=== sysv.o disassembly (first 80) ==="; $BIN/otool -tv sysv.o 2>&1 | head -80
+            echo "=== symbols ffi.o / sysv.o ==="; $BIN/nm ffi.o 2>&1 | head -40; $BIN/nm sysv.o 2>&1 | head -40
+            echo "=== ld invocation + gdb backtrace of the crash ==="
+            LDCMD=$($XLD -v $HOME/ffivar/lt_thumb_tab.o $V/lib/libffi.a -o /tmp/x.so 2>&1 | grep '^ "' | head -1)
+            echo "LDCMD=$LDCMD"
+            if command -v gdb >/dev/null; then
+              eval "gdb -batch -ex run -ex bt --args $LDCMD" 2>&1 | tail -40
+            else
+              echo "gdb not installed"
+            fi
           } 2>&1 | tee $OUT/diag/diag.txt
-          # never fail the workflow here: this step is only information
           exit 0
 
       - name: cffi + cryptography 3.3.2 (cross-compiled)
