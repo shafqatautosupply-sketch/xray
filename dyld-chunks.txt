@@ -1,190 +1,256 @@
-# host cffi is needed at build time to generate cryptography's C source 
+######## variant thumb_tab   VF=''  NT=''
+trampoline symbols:
+000000c4 T _ffi_arm_trampoline
+         U _ffi_closure_trampoline_table_page
+00000c5c d _ffi_trampoline_lock
+00000d18 b _ffi_trampoline_tables
+/home/runner/ffivar/thumb_tab/lib/libffi.a(trampoline.o):
+00000000 T _ffi_closure_trampoline_table_page
+LINK FAILED  thumb_tab
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+clang-10: error: unable to execute command: Segmentation fault (core dumped)
+clang-10: error: linker command failed due to signal (use -v to see invocation)
+######## variant thumb_notab   VF=''  NT='-DFFI_EXEC_TRAMPOLINE_TABLE=0'
+trampoline symbols:
+000000c4 T _ffi_arm_trampoline
+         U _ffi_closure_trampoline_table_page
+00000c5c d _ffi_trampoline_lock
+00000d18 b _ffi_trampoline_tables
+/home/runner/ffivar/thumb_notab/lib/libffi.a(trampoline.o):
+00000000 T _ffi_closure_trampoline_table_page
+LINK FAILED  thumb_notab
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+clang-10: error: unable to execute command: Segmentation fault (core dumped)
+clang-10: error: linker command failed due to signal (use -v to see invocation)
+######## variant arm_tab   VF='-marm'  NT=''
+trampoline symbols:
+000000c4 T _ffi_arm_trampoline
+         U _ffi_closure_trampoline_table_page
+00001188 d _ffi_trampoline_lock
+00001244 b _ffi_trampoline_tables
+/home/runner/ffivar/arm_tab/lib/libffi.a(trampoline.o):
+00000000 T _ffi_closure_trampoline_table_page
+LINK FAILED  arm_tab
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+clang-10: error: unable to execute command: Segmentation fault (core dumped)
+clang-10: error: linker command failed due to signal (use -v to see invocation)
+######## variant arm_notab   VF='-marm'  NT='-DFFI_EXEC_TRAMPOLINE_TABLE=0'
+trampoline symbols:
+000000c4 T _ffi_arm_trampoline
+         U _ffi_closure_trampoline_table_page
+00001188 d _ffi_trampoline_lock
+00001244 b _ffi_trampoline_tables
+/home/runner/ffivar/arm_notab/lib/libffi.a(trampoline.o):
+00000000 T _ffi_closure_trampoline_table_page
+LINK FAILED  arm_notab
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+clang-10: error: unable to execute command: Segmentation fault (core dumped)
+clang-10: error: linker command failed due to signal (use -v to see invocation)
+CHOSEN libffi variant: thumb_tab
+
+=== archive members (thumb_tab, the original variant) ===
+__.SYMDEF SORTED
+prep_cif.o
+types.o
+raw_api.o
+java_raw_api.o
+closures.o
+sysv.o
+ffi.o
+trampoline.o
+=== file headers ===
+      magic  cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags
+   MH_MAGIC      ARM         V7  0x00      OBJECT     5        532 SUBSECTIONS_VIA_SYMBOLS
+      magic  cputype cpusubtype  caps    filetype ncmds sizeofcmds      flags
+   MH_MAGIC      ARM         V7  0x00      OBJECT     4        244 0x00000000
+=== relocations ffi.o (first 60) ===
+ffi.o:
+Relocation information (__TEXT,__text) 145 entries
+address  pcrel length extern type    scattered symbolnum/value
+00000b88 False hi/thm n/a    HALFDIF True      0x00000d0c
+         False hi/thm n/a    PAIR    True      0x00000b90 other_half = 0x0178 
+00000b80 False lo/thm n/a    HALFDIF True      0x00000d0c
+         False lo/thm n/a    PAIR    True      0x00000b90 other_half = 0x0000 
+00000b62 True  long   True   T_BR22  False     _free
+00000b5c True  long   True   T_BR22  False     _pthread_mutex_unlock
+00000b56 False hi/thm n/a    HALFDIF True      0x00000c5c
+         False hi/thm n/a    PAIR    True      0x00000b5a other_half = 0x00fe 
+00000b52 False lo/thm n/a    HALFDIF True      0x00000c5c
+         False lo/thm n/a    PAIR    True      0x00000b5a other_half = 0x0000 
+00000b3a True  long   True   T_BR22  False     _free
+00000b34 True  long   True   T_BR22  False     _free
+00000b2e True  long   True   T_BR22  False     _fprintf
+00000b24 False hi/thm n/a    HALFDIF True      0x00000cae
+         False hi/thm n/a    PAIR    True      0x00000b2a other_half = 0x0180 
+00000b20 False lo/thm n/a    HALFDIF True      0x00000cae
+         False lo/thm n/a    PAIR    True      0x00000b2a other_half = 0x0000 
+00000b1a False hi/thm n/a    HALFDIF True      0x00000c88
+         False hi/thm n/a    PAIR    True      0x00000b28 other_half = 0x015c 
+00000b12 False lo/thm n/a    HALFDIF True      0x00000c88
+         False lo/thm n/a    PAIR    True      0x00000b28 other_half = 0x0000 
+00000b06 True  long   True   T_BR22  False     _vm_deallocate
+00000afa True  long   True   T_BR22  False     _fprintf
+00000af0 False hi/thm n/a    HALFDIF True      0x00000cae
+         False hi/thm n/a    PAIR    True      0x00000af6 other_half = 0x01b4 
+00000aec False lo/thm n/a    HALFDIF True      0x00000cae
+         False lo/thm n/a    PAIR    True      0x00000af6 other_half = 0x0000 
+00000ae6 False hi/thm n/a    HALFDIF True      0x00000c88
+         False hi/thm n/a    PAIR    True      0x00000af4 other_half = 0x0190 
+00000ade False lo/thm n/a    HALFDIF True      0x00000c88
+         False lo/thm n/a    PAIR    True      0x00000af4 other_half = 0x0000 
+00000ad0 False hi/thm n/a    HALFDIF True      0x00000d08
+         False hi/thm n/a    PAIR    True      0x00000ad4 other_half = 0x0230 
+00000acc False lo/thm n/a    HALFDIF True      0x00000d08
+         False lo/thm n/a    PAIR    True      0x00000ad4 other_half = 0x0000 
+00000ac8 True  long   True   T_BR22  False     _vm_deallocate
+00000abc False hi/thm n/a    HALFDIF True      0x00000d14
+         False hi/thm n/a    PAIR    True      0x00000ac2 other_half = 0x024e 
+00000ab8 False lo/thm n/a    HALFDIF True      0x00000d14
+         False lo/thm n/a    PAIR    True      0x00000ac2 other_half = 0x0000 
+00000a82 False hi/thm n/a    HALFDIF True      0x00000d18
+         False hi/thm n/a    PAIR    True      0x00000a86 other_half = 0x028e 
+00000a7e False lo/thm n/a    HALFDIF True      0x00000d18
+         False lo/thm n/a    PAIR    True      0x00000a86 other_half = 0x0000 
+00000a76 True  long   True   T_BR22  False     _pthread_mutex_lock
+00000a70 False hi/thm n/a    HALFDIF True      0x00000c5c
+         False hi/thm n/a    PAIR    True      0x00000a74 other_half = 0x01e4 
+00000a6c False lo/thm n/a    HALFDIF True      0x00000c5c
+         False lo/thm n/a    PAIR    True      0x00000a74 other_half = 0x0000 
+00000a28 True  long   True   T_BR22  False     _free
+00000a22 True  long   True   T_BR22  False     _fprintf
+00000a1a False hi/thm n/a    HALFDIF True      0x00000cae
+         False hi/thm n/a    PAIR    True      0x00000a1e other_half = 0x028c 
+00000a16 False lo/thm n/a    HALFDIF True      0x00000cae
+         False lo/thm n/a    PAIR    True      0x00000a1e other_half = 0x0000 
+00000a08 False hi/thm n/a    HALFDIF True      0x00000c88
+         False hi/thm n/a    PAIR    True      0x00000a0e other_half = 0x0276 
+=== relocations sysv.o (first 60) ===
+sysv.o:
+Relocation information (__TEXT,__text) 2 entries
+address  pcrel length extern type    scattered symbolnum/value
+0000007c True  long   True   BR24    False     _ffi_closure_inner
+00000010 True  long   True   BR24    False     _ffi_prep_args_SYSV
+=== sysv.o disassembly (first 80) ===
+sysv.o:
+(__TEXT,__text) section
+_ffi_call_SYSV:
+00000000        e92d480f        push    {r0, r1, r2, r3, r11, lr}
+00000004        e1a0b00d        mov     r11, sp
+00000008        e04bd002        sub     sp, r11, r2
+0000000c        e1a0000d        mov     r0, sp
+00000010        ebfffffa        bl      0x0
+00000014        e89d000f        ldm     sp, {r0, r1, r2, r3}
+00000018        e04be00d        sub     lr, r11, sp
+0000001c        e59bc000        ldr     r12, [r11]
+00000020        e35e0010        cmp     lr, #16
+00000024        23a0e010        movhs   lr, #16
+00000028        e08dd00e        add     sp, sp, lr
+0000002c        e12fff3c        blx     r12
+00000030        e1a0d00b        mov     sp, r11
+00000034        e59d2018        ldr     r2, [sp, #0x18]
+00000038        e59d300c        ldr     r3, [sp, #0xc]
+0000003c        e3520000        cmp     r2, #0
+00000040        0a000006        beq     0x60
+00000044        e3530001        cmp     r3, #1
+00000048        13530002        cmpne   r3, #2
+0000004c        05820000        streq   r0, [r2]
+00000050        0a000002        beq     0x60
+00000054        e353000c        cmp     r3, #12
+00000058        13530003        cmpne   r3, #3
+0000005c        08820003        stmeq   r2, {r0, r1}
+00000060        e8bd880f        pop     {r0, r1, r2, r3, r11, pc}
+.ffi_call_SYSV_end:
+00000064        e28dc010        add     r12, sp, #16
+00000068        e92d5000        push    {r12, lr}
+0000006c        e28d2008        add     r2, sp, #8
+00000070        e24dd010        sub     sp, sp, #16
+00000074        e58dd008        str     sp, [sp, #0x8]
+00000078        e28d1008        add     r1, sp, #8
+0000007c        ebffffdf        bl      0x0
+00000080        e3500001        cmp     r0, #1
+00000084        0a000009        beq     0xb0
+00000088        e3500002        cmp     r0, #2
+0000008c        0a000007        beq     0xb0
+00000090        e3500003        cmp     r0, #3
+00000094        0a000007        beq     0xb8
+00000098        e3500003        cmp     r0, #3
+0000009c        0a000005        beq     0xb8
+000000a0        e350000c        cmp     r0, #12
+000000a4        0a000003        beq     0xb8
+.Lclosure_epilogue:
+000000a8        e28dd010        add     sp, sp, #16
+000000ac        e89da000        ldm     sp, {sp, pc}
+.Lretint:
+000000b0        e59d0000        ldr     r0, [sp]
+000000b4        eafffffb        b       0xa8
+.Lretlonglong:
+000000b8        e59d0000        ldr     r0, [sp]
+000000bc        e59d1004        ldr     r1, [sp, #0x4]
+000000c0        eafffff8        b       0xa8
+.ffi_closure_SYSV_end:
+000000c4        e92d000f        push    {r0, r1, r2, r3}
+000000c8        e59f0000        ldr     r0, [pc]
+000000cc        e59ff000        ldr     pc, [pc]
+=== symbols ffi.o / sysv.o ===
+         U ___stack_chk_fail
+         U ___stack_chk_guard
+         U ___stderrp
+         U _calloc
+0000046c T _ffi_call
+         U _ffi_call_SYSV
+         U _ffi_closure_SYSV
+000007b0 T _ffi_closure_alloc
+00000a60 T _ffi_closure_free
+0000054c T _ffi_closure_inner
+         U _ffi_closure_trampoline_table_page
+00000000 T _ffi_prep_args_SYSV
+000000ee T _ffi_prep_args_VFP
+00000282 T _ffi_prep_cif_machdep
+00000456 T _ffi_prep_cif_machdep_var
+00000b6e T _ffi_prep_closure_loc
+0000006c t _ffi_put_arg
+00000c5c d _ffi_trampoline_lock
+00000d18 b _ffi_trampoline_tables
+         U _fprintf
+         U _free
+         U _mach_task_self_
+         U _malloc
+         U _memcpy
+         U _pthread_mutex_lock
+         U _pthread_mutex_unlock
+00000bb0 t _rec_vfp_type_p
+         U _vm_allocate
+         U _vm_deallocate
+         U _vm_remap
+000000a8 t .Lclosure_epilogue
+000000b0 t .Lretint
+000000b8 t .Lretlonglong
+00000064 t .ffi_call_SYSV_end
+000000c4 t .ffi_closure_SYSV_end
+000000c4 T _ffi_arm_trampoline
+00000000 T _ffi_call_SYSV
+00000064 T _ffi_closure_SYSV
+         U _ffi_closure_inner
+         U _ffi_prep_args_SYSV
+=== ld invocation + gdb backtrace of the crash ===
+LDCMD= "/home/runner/ios-toolchain/bin/ld" -dynamic -arch armv7 -bundle -platform_version ios 6.0.0 0.0.0 -syslibroot /home/runner/sdkdl/iPhoneOS6.1.sdk -undefined dynamic_lookup -undefined dynamic_lookup -o /tmp/x.so /home/runner/ffivar/lt_thumb_tab.o /home/runner/ffivar/thumb_tab/lib/libffi.a -lSystem
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+ld: warning: -undefined dynamic_lookup is deprecated on iOS
+[New Thread 0x7ffff07ff640 (LWP 22491)]
+[New Thread 0x7fffe7fff640 (LWP 22492)]
+[Thread 0x7fffe7fff640 (LWP 22492) exited]
+[Thread 0x7ffff07ff640 (LWP 22491) exited]
+
+Thread 1 "ld" received signal SIGSEGV, Segmentation fault.
+0x00000000005dd0f9 in ld::passes::branch_shim::doPass(Options const&, ld::Internal&) ()
+#0  0x00000000005dd0f9 in ld::passes::branch_shim::doPass(Options const&, ld::Internal&) ()
+#1  0x0000000000444938 in main ()
 
-pip install cffi==$CFFI_VERSION setuptools-rust 
 
-cd $HOME/src 
 
-pip download --no-deps --no-binary :all: --no-build-isolation cffi==$CFFI_VERSION cryptography==$CRYPTOGRAPHY_VERSION 
 
-export CC="$XCC" LDSHARED="$XLD" 
 
-export CFLAGS="-I$PYINC -I$PREFIX/include -O2 -fPIC" 
-
-export LDFLAGS="-L$PREFIX/lib" 
-
-export PKG_CONFIG_LIBDIR=$PREFIX/lib/pkgconfig 
-
-tar xzf cffi-$CFFI_VERSION.tar.gz && (cd cffi-$CFFI_VERSION && python setup.py build_ext --force && python setup.py build_py \ 
-
-&& cp -r build/lib*/* $OUT/site-packages/) 
-
-pip install --no-deps --no-compile --target $OUT/site-packages pycparser six 
-
-export CRYPTOGRAPHY_DONT_BUILD_RUST=1 
-
-tar xzf cryptography-$CRYPTOGRAPHY_VERSION.tar.gz && cd cryptography-$CRYPTOGRAPHY_VERSION 
-
-python setup.py build_ext --force 
-
-python setup.py build_py 
-
-cp -r build/lib*/cryptography $OUT/site-packages/ 
-
-shell: /usr/bin/bash -e {0} 
-
-env: 
-
-OPENSSL_VERSION: 1.1.1w 
-
-LIBFFI_VERSION: 3.3 
-
-PYCRYPTODOME_VERSION: 3.20.0 
-
-PYDANTIC_VERSION: 1.10.18 
-
-TYPING_EXT_VERSION: 4.7.1 
-
-CFFI_VERSION: 1.15.1 
-
-CRYPTOGRAPHY_VERSION: 3.3.2 
-
-EXT_SUFFIX: .cpython-310-darwin.so 
-
-pythonLocation: /opt/hostedtoolcache/Python/3.10.22/x64 
-
-PKG_CONFIG_PATH: /opt/hostedtoolcache/Python/3.10.22/x64/lib/pkgconfig 
-
-Python_ROOT_DIR: /opt/hostedtoolcache/Python/3.10.22/x64 
-
-Python2_ROOT_DIR: /opt/hostedtoolcache/Python/3.10.22/x64 
-
-Python3_ROOT_DIR: /opt/hostedtoolcache/Python/3.10.22/x64 
-
-LD_LIBRARY_PATH: /opt/hostedtoolcache/Python/3.10.22/x64/lib 
-
-SDK: /home/runner/sdkdl/iPhoneOS6.1.sdk 
-
-BIN: /home/runner/ios-toolchain/bin 
-
-XAR: /home/runner/ios-toolchain/bin/ar 
-
-XRANLIB: /home/runner/ios-toolchain/bin/llvm-ranlib 
-
-PYINC: /home/runner/work/xray/xray/pyroot/include/python3.10 
-
-PREFIX: /home/runner/deps 
-
-OUT: /home/runner/work/xray/xray/out 
-
-XCC: /home/runner/ios-toolchain/bin/clang -target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot /home/runner/sdkdl/iPhoneOS6.1.sdk -fno-optimize-sibling-calls 
-
-XLD: /home/runner/ios-toolchain/bin/clang -target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot /home/runner/sdkdl/iPhoneOS6.1.sdk -fno-optimize-sibling-calls -bundle -undefined dynamic_lookup 
-
-Collecting cffi==1.15.1 
-
-Downloading cffi-1.15.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (1.1 kB) 
-
-Collecting setuptools-rust 
-
-Downloading setuptools_rust-1.14.0-py3-none-any.whl.metadata (9.7 kB) 
-
-Collecting pycparser (from cffi==1.15.1) 
-
-Downloading pycparser-3.11-py3-none-any.whl.metadata (8.2 kB) 
-
-Collecting setuptools>=83.0 (from setuptools-rust) 
-
-Downloading setuptools-84.2.1-py3-none-any.whl.metadata (6.6 kB) 
-
-Collecting semantic_version<3,>=2.8.2 (from setuptools-rust) 
-
-Downloading semantic_version-2.10.0-py2.py3-none-any.whl.metadata (9.7 kB) 
-
-Downloading cffi-1.15.1-cp310-cp310-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (441 kB) 
-
-Downloading setuptools_rust-1.14.0-py3-none-any.whl (30 kB) 
-
-Downloading semantic_version-2.10.0-py2.py3-none-any.whl (15 kB) 
-
-Downloading setuptools-84.2.1-py3-none-any.whl (876 kB) 
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 876.3/876.3 kB 45.1 MB/s 0:00:00 
-
-Downloading pycparser-3.11-py3-none-any.whl (51 kB) 
-
-Installing collected packages: setuptools, semantic_version, pycparser, setuptools-rust, cffi 
-
-Attempting uninstall: setuptools 
-
-Found existing installation: setuptools 79.0.1 
-
-Uninstalling setuptools-79.0.1: 
-
-Successfully uninstalled setuptools-79.0.1 
-
-Successfully installed cffi-1.15.1 pycparser-3.11 semantic_version-2.10.0 setuptools-84.2.1 setuptools-rust-1.14.0 
-
-Collecting cffi==1.15.1 
-
-Downloading cffi-1.15.1.tar.gz (508 kB) 
-
-Preparing metadata (pyproject.toml): started 
-
-Preparing metadata (pyproject.toml): finished with status 'done' 
-
-Collecting cryptography==3.3.2 
-
-Downloading cryptography-3.3.2.tar.gz (539 kB) 
-
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 539.9/539.9 kB 16.6 MB/s 0:00:00 
-
-Preparing metadata (pyproject.toml): started 
-
-Preparing metadata (pyproject.toml): finished with status 'done' 
-
-Saved ./cffi-1.15.1.tar.gz 
-
-Saved ./cryptography-3.3.2.tar.gz 
-
-Successfully downloaded cffi cryptography 
-
-_configtest.c:1:1: error: thread-local storage is not supported for the current target 
-
-__thread int some_threadlocal_variable_42; 
-
-^ 
-
-1 error generated. 
-
-Note: will not use '__thread' in the C code 
-
-***** The above error message can be safely ignored. 
-
-/opt/hostedtoolcache/Python/3.10.22/x64/lib/python3.10/site-packages/setuptools/dist.py:765: SetuptoolsDeprecationWarning: License classifiers are deprecated. 
-
-!! 
-
-******************************************************************************** 
-
-Please consider removing the following classifiers in favor of a SPDX license expression: 
-
-License :: OSI Approved :: MIT License 
-
-See https://packaging.python.org/en/latest/guides/writing-pyproject-toml/#license for details. 
-
-******************************************************************************** 
-
-!! 
-
-self._finalize_license_expression() 
-
-running build_ext 
-
-building '_cffi_backend' extension 
-
-/home/runner/ios-toolchain/bin/clang -target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot /home/runner/sdkdl/iPhoneOS6.1.sdk -fno-optimize-sibling-calls -I/home/runner/work/xray/xray/pyroot/include/python3.10 -I/home/runner/deps/include -O2 -fPIC -fPIC -DFFI_BUILDING=1 -DHAVE_SYNC_SYNCHRONIZE -I/home/runner/deps/include -I/opt/hostedtoolcache/Python/3.10.22/x64/include/python3.10 -c c/_cffi_backend.c -o build/temp.linux-x86_64-cpython-310/c/_cffi_backend.o 
-
-/home/runner/ios-toolchain/bin/clang -target armv7-apple-ios6.0 -arch armv7 -miphoneos-version-min=6.0 -isysroot /home/runner/sdkdl/iPhoneOS6.1.sdk -fno-optimize-sibling-calls -bundle -undefined dynamic_lookup -L/home/runner/deps/lib -I/home/runner/work/xray/xray/pyroot/include/python3.10 -I/home/runner/deps/include -O2 -fPIC build/temp.linux-x86_64-cpython-310/c/_cffi_backend.o -L/home/runner/deps/lib -L/opt/hostedtoolcache/Python/3.10.22/x64/lib -lffi -o build/lib.linux-x86_64-cpython-310/_cffi_backend.cpython-310-x86_64-linux-gnu.so 
 
 ld: warning: -undefined dynamic_lookup is deprecated on iOS 
 
@@ -192,8 +258,8 @@ clang-10: error: unable to execute command: Segmentation fault (core dumped)
 
 clang-10: error: linker command failed due to signal (use -v to see invocation) 
 
-error: Command '['/home/runner/ios-toolchain/bin/clang', '-target', 'armv7-apple-ios6.0', '-arch', 'armv7', '-miphoneos-version-min=6.0', '-isysroot', '/home/runner/sdkdl/iPhoneOS6.1.sdk', '-fno-optimize-sibling-calls', '-bundle', '-undefined', 'dynamic_lookup', '-L/home/runner/deps/lib', '-I/home/runner/work/xray/xray/pyroot/include/python3.10', '-I/home/runner/deps/include', '-O2', '-fPIC', 'build/temp.linux-x86_64-cpython-310/c/_cffi_backend.o', '-L/home/runner/deps/lib', '-L/opt/hostedtoolcache/Python/3.10.22/x64/lib', '-lffi', '-o', 'build/lib.linux-x86_64-cpython-310/_cffi_backend.cpython-310-x86_64-linux-gnu.so']' returned non-zero exit status 254. 
+error: Command '['/home/runner/ios-toolchain/bin/clang', '-target', 'armv7-apple-ios6.0', '-arch', 'armv7', '-miphoneos-version-min=6.0', '-isysroot', '/home/runner/sdkdl/iPhoneOS6.1.sdk', '-fno-optimize-sibling-calls', '-bundle', '-undefined', 'dynamic_lookup', '-L/home/runner/deps/lib', '-I/home/runner/work/xray/xray/pyroot/include/python3.10', '-I/home/runner/deps/include', '-I/home/runner/deps/lib/libffi-3.2.1/include', '-O2', '-fPIC', 'build/temp.linux-x86_64-cpython-310/c/_cffi_backend.o', '-L/home/runner/deps/lib', '-L/opt/hostedtoolcache/Python/3.10.22/x64/lib', '-lffi', '-o', 'build/lib.linux-x86_64-cpython-310/_cffi_backend.cpython-310-x86_64-linux-gnu.so']' returned non-zero exit status 254. 
 
-Error: Process completed with exit code 1. 
+Error: Process completed with exit cod
 
 
